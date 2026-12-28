@@ -1,4 +1,4 @@
-const CACHE = 'sakugami-animegen-v1';
+const CACHE = 'animeforge-v1';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', event => {
