@@ -1,1 +1,1 @@
-{"name": "Sakugami AnimeGen", "short_name": "AnimeGen", "lang": "fr", "start_url": ".", "scope": ".", "display": "standalone", "background_color": "#111827", "theme_color": "#111827", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]}
+{"name": "AnimeForge", "short_name": "AnimeForge", "lang": "fr", "start_url": ".", "scope": ".", "display": "standalone", "background_color": "#111827", "theme_color": "#111827", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]}
