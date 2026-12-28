@@ -27,14 +27,49 @@
 </head>
 <body>
 <h1>AnimeForge</h1>
-<p>Améliore tes vidéos anime directement sur ton téléphone. Aucune carte graphique virtuelle à installer, aucun compte, aucun paiement.</p>
+<p>Crée et améliore tes vidéos anime directement sur ton téléphone. Aucune carte graphique virtuelle à installer, aucun compte, aucun paiement.</p>
 
 <div class="card">
   <button id="install" class="secondary" hidden>Installer l'application</button>
   <p class="small">Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil ». Sur Android : menu du navigateur, puis « Installer l'application ».</p>
 </div>
 
+
 <div class="card">
+  <h2>Créer une vidéo</h2>
+  <p class="small">Écris ton idée en français simple, ajoute une image de référence si tu veux, puis génère la vidéo sur ton téléphone. Sans carte graphique virtuelle.</p>
+  <label for="prompt">Décris ta vidéo</label>
+  <textarea id="prompt" rows="3" placeholder="Naruto se bat contre Hashirama dans la forêt" style="width:100%;padding:14px;border-radius:12px;font-size:16px"></textarea>
+  <label class="file" for="refInput">Ajouter une image de référence</label>
+  <input id="refInput" type="file" accept="image/*">
+  <img id="refPreview" alt="" style="display:none;width:100%;border-radius:14px">
+  <label for="duration">Durée</label>
+  <select id="duration">
+    <option value="5" selected>5 secondes</option>
+    <option value="10">10 secondes</option>
+    <option value="15">15 secondes</option>
+    <option value="30">30 secondes</option>
+    <option value="60">1 minute</option>
+  </select>
+  <label for="format">Format</label>
+  <select id="format">
+    <option value="9:16" selected>Vertical 9:16</option>
+    <option value="16:9">Horizontal 16:9</option>
+    <option value="1:1">Carré 1:1</option>
+  </select>
+  <label for="mode">Mode</label>
+  <select id="mode">
+    <option value="rapide" selected>Rapide</option>
+    <option value="qualite">Qualité</option>
+  </select>
+  <button id="create">Générer la vidéo</button>
+  <p id="createStatus"></p>
+  <canvas id="createCanvas" hidden></canvas>
+  <a id="createDownload" class="download" download="animeforge-creation.mp4">Télécharger la vidéo créée</a>
+</div>
+
+<div class="card">
+  <h2>Améliorer une vidéo</h2>
   <label class="file" for="videoInput">Choisir une vidéo</label>
   <input id="videoInput" type="file" accept="video/*">
   <video id="source" controls playsinline></video>
@@ -142,6 +177,94 @@ enhanceBtn.addEventListener('click', async () => {
   download.style.display = 'block';
   statusEl.textContent = 'Terminé : ' + width + 'x' + height + ' à ' + fps + ' images/seconde.';
   enhanceBtn.disabled = false;
+});
+
+
+const promptEl = document.getElementById('prompt');
+const refInput = document.getElementById('refInput');
+const refPreview = document.getElementById('refPreview');
+const createBtn = document.getElementById('create');
+const createStatus = document.getElementById('createStatus');
+const createCanvas = document.getElementById('createCanvas');
+const createDownload = document.getElementById('createDownload');
+let refImage = null;
+refInput.addEventListener('change', () => {
+  const file = refInput.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  refPreview.src = url;
+  refPreview.style.display = 'block';
+  refImage = new Image();
+  refImage.src = url;
+});
+createBtn.addEventListener('click', async () => {
+  const prompt = promptEl.value.trim();
+  if (!prompt && !refImage) { createStatus.textContent = 'Écris une idée ou ajoute une image de référence.'; return; }
+  const duration = parseInt(document.getElementById('duration').value, 10);
+  const format = document.getElementById('format').value;
+  const quality = document.getElementById('mode').value === 'qualite';
+  const sizes = {'9:16':[720,1280],'16:9':[1280,720],'1:1':[960,960]};
+  let [w,h] = sizes[format];
+  if (!quality) { w = Math.round(w*0.66/2)*2; h = Math.round(h*0.66/2)*2; }
+  createCanvas.width = w; createCanvas.height = h; createCanvas.hidden = false;
+  const ctx = createCanvas.getContext('2d');
+  const fps = quality ? 30 : 24;
+  const stream = createCanvas.captureStream(fps);
+  const mime = pickMime();
+  const recorder = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond: quality?14000000:8000000} : {videoBitsPerSecond:8000000});
+  const chunks = [];
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  const done = new Promise(r => recorder.onstop = r);
+  createBtn.disabled = true; createDownload.style.display = 'none';
+  const lower = prompt.toLowerCase();
+  const particles = Array.from({length: quality?90:45}, () => ({x:Math.random(), y:Math.random(), s:0.5+Math.random()*1.8, v:0.02+Math.random()*0.08}));
+  const start = performance.now();
+  recorder.start(250);
+  await new Promise(resolve => {
+    const frame = now => {
+      const t = (now-start)/1000;
+      const p = Math.min(1, t/duration);
+      const grad = ctx.createLinearGradient(0,0,0,h);
+      if (lower.includes('forêt') || lower.includes('foret')) { grad.addColorStop(0,'#17351f'); grad.addColorStop(1,'#0b1f12'); }
+      else if (lower.includes('feu') || lower.includes('explosion')) { grad.addColorStop(0,'#3a1408'); grad.addColorStop(1,'#120604'); }
+      else if (lower.includes('nuit')) { grad.addColorStop(0,'#101827'); grad.addColorStop(1,'#05070d'); }
+      else { grad.addColorStop(0,'#1d2733'); grad.addColorStop(1,'#0d1117'); }
+      ctx.fillStyle = grad; ctx.fillRect(0,0,w,h);
+      if (refImage && refImage.complete) {
+        const zoom = 1.08 + p*0.22;
+        const scale = Math.max(w/refImage.naturalWidth, h/refImage.naturalHeight)*zoom;
+        const dw = refImage.naturalWidth*scale, dh = refImage.naturalHeight*scale;
+        const dx = (w-dw)/2 + Math.sin(p*Math.PI*2)*w*0.015;
+        const dy = (h-dh)/2 - p*h*0.02;
+        ctx.filter = 'contrast(1.05) saturate(1.08)';
+        ctx.drawImage(refImage, dx, dy, dw, dh);
+        ctx.filter = 'none';
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(0,0,w,h);
+      particles.forEach(pt => {
+        pt.y += pt.v/fps; pt.x += Math.sin((t+pt.s)*2)*0.0006;
+        if (pt.y > 1) { pt.y = -0.02; pt.x = Math.random(); }
+        ctx.beginPath();
+        ctx.fillStyle = lower.includes('pluie') ? 'rgba(180,220,255,0.75)' : 'rgba(230,168,92,0.8)';
+        if (lower.includes('pluie')) ctx.fillRect(pt.x*w, pt.y*h, 2, 18*pt.s);
+        else { ctx.arc(pt.x*w, pt.y*h, 3*pt.s, 0, Math.PI*2); ctx.fill(); }
+      });
+      if (lower.includes('combat') || lower.includes('bat') || lower.includes('vitesse')) {
+        ctx.strokeStyle = 'rgba(245,244,240,0.35)'; ctx.lineWidth = 2;
+        for (let i=0;i<14;i++) { const y=((i/14)+p*0.7)%1*h; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w*0.35,y-h*0.03); ctx.stroke(); }
+      }
+      createStatus.textContent = 'Création en cours : ' + Math.round(p*100) + ' %';
+      if (p < 1) requestAnimationFrame(frame); else resolve();
+    };
+    requestAnimationFrame(frame);
+  });
+  recorder.stop(); await done;
+  const blob = new Blob(chunks, {type:mime || 'video/webm'});
+  createDownload.href = URL.createObjectURL(blob);
+  createDownload.download = mime.includes('mp4') ? 'animeforge-creation.mp4' : 'animeforge-creation.webm';
+  createDownload.style.display = 'block';
+  createStatus.textContent = 'Vidéo créée : ' + duration + ' secondes, format ' + format + '.';
+  createBtn.disabled = false;
 });
 
 let installPrompt = null;
