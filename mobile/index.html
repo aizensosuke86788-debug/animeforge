@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111827">
-<title>Sakugami AnimeGen Mobile</title>
+<title>AnimeForge Mobile</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <style>
@@ -26,7 +26,7 @@
 </style>
 </head>
 <body>
-<h1>Sakugami AnimeGen</h1>
+<h1>AnimeForge</h1>
 <p>Améliore tes vidéos anime directement sur ton téléphone. Aucune carte graphique virtuelle à installer, aucun compte, aucun paiement.</p>
 
 <div class="card">
@@ -54,7 +54,7 @@
   <button id="enhance" disabled>Améliorer la vidéo</button>
   <p id="status"></p>
   <canvas id="canvas" hidden></canvas>
-  <a id="download" class="download" download="sakugami-animegen.mp4">Télécharger le résultat</a>
+  <a id="download" class="download" download="animeforge.mp4">Télécharger le résultat</a>
 </div>
 
 <div class="card">
@@ -138,7 +138,7 @@ enhanceBtn.addEventListener('click', async () => {
   await done;
   const blob = new Blob(chunks, { type: mime || 'video/webm' });
   download.href = URL.createObjectURL(blob);
-  download.download = mime.includes('mp4') ? 'sakugami-animegen.mp4' : 'sakugami-animegen.webm';
+  download.download = mime.includes('mp4') ? 'animeforge.mp4' : 'animeforge.webm';
   download.style.display = 'block';
   statusEl.textContent = 'Terminé : ' + width + 'x' + height + ' à ' + fps + ' images/seconde.';
   enhanceBtn.disabled = false;
