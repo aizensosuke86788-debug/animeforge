@@ -1,4 +1,4 @@
-# Sakugami AnimeGen
+# AnimeForge
 
 A free, open-source anime fight video generator that fuses four stages into one pipeline:
 
