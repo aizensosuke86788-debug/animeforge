@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>Sakugami AnimeGen Mobile</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #111827; color: #f9fafb; padding: 20px; }
+  h1 { font-size: 26px; margin: 8px 0 4px; }
+  p { color: #d1d5db; line-height: 1.45; }
+  .card { background: #1f2937; border: 1px solid #374151; border-radius: 18px; padding: 18px; margin: 16px 0; }
+  button, .file { display: block; width: 100%; padding: 16px; border: 0; border-radius: 14px; background: #f97316; color: white; font-size: 17px; font-weight: 700; text-align: center; margin: 12px 0; }
+  button.secondary { background: #374151; }
+  button:disabled { opacity: .45; }
+  input[type=file] { display: none; }
+  video, canvas { width: 100%; border-radius: 14px; background: black; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  select { width: 100%; padding: 14px; border-radius: 12px; font-size: 16px; }
+  #status { min-height: 24px; color: #fdba74; font-weight: 600; }
+  a.download { display: none; background: #16a34a; color: white; text-decoration: none; padding: 16px; border-radius: 14px; text-align: center; font-weight: 700; margin-top: 12px; }
+  .small { font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Sakugami AnimeGen</h1>
+<p>Améliore tes vidéos anime directement sur ton téléphone. Aucune carte graphique virtuelle à installer, aucun compte, aucun paiement.</p>
+
+<div class="card">
+  <button id="install" class="secondary" hidden>Installer l'application</button>
+  <p class="small">Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil ». Sur Android : menu du navigateur, puis « Installer l'application ».</p>
+</div>
+
+<div class="card">
+  <label class="file" for="videoInput">Choisir une vidéo</label>
+  <input id="videoInput" type="file" accept="video/*">
+  <video id="source" controls playsinline></video>
+
+  <label for="scale">Qualité</label>
+  <select id="scale">
+    <option value="1.5">Rapide x1,5</option>
+    <option value="2" selected>Qualité x2</option>
+  </select>
+
+  <label for="fps">Fluidité</label>
+  <select id="fps">
+    <option value="24">24 images/seconde</option>
+    <option value="30" selected>30 images/seconde</option>
+  </select>
+
+  <button id="enhance" disabled>Améliorer la vidéo</button>
+  <p id="status"></p>
+  <canvas id="canvas" hidden></canvas>
+  <a id="download" class="download" download="sakugami-animegen.mp4">Télécharger le résultat</a>
+</div>
+
+<div class="card">
+  <strong>Comment ça marche sans carte graphique ?</strong>
+  <p class="small">Le téléphone utilise son propre processeur et sa puce graphique intégrée pour agrandir, nettoyer les contours et fluidifier la vidéo. La génération Wan 2.2 complète reste sur le cloud gratuit, mais l'amélioration mobile marche seule, même hors ligne après installation.</p>
+</div>
+
+<script>
+const input = document.getElementById('videoInput');
+const source = document.getElementById('source');
+const canvas = document.getElementById('canvas');
+const enhanceBtn = document.getElementById('enhance');
+const statusEl = document.getElementById('status');
+const download = document.getElementById('download');
+let objectUrl = null;
+
+input.addEventListener('change', () => {
+  const file = input.files[0];
+  if (!file) return;
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = URL.createObjectURL(file);
+  source.src = objectUrl;
+  enhanceBtn.disabled = false;
+  download.style.display = 'none';
+  statusEl.textContent = 'Vidéo prête.';
+});
+
+function pickMime() {
+  const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  return types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+}
+
+enhanceBtn.addEventListener('click', async () => {
+  const scale = parseFloat(document.getElementById('scale').value);
+  const fps = parseInt(document.getElementById('fps').value, 10);
+  const maxWidth = 1080;
+  const width = Math.min(maxWidth, Math.round(source.videoWidth * scale / 2) * 2);
+  const height = Math.round(width * source.videoHeight / source.videoWidth / 2) * 2;
+  canvas.width = width;
+  canvas.height = height;
+  canvas.hidden = false;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const stream = canvas.captureStream(fps);
+  const mime = pickMime();
+  const recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 12000000 } : { videoBitsPerSecond: 12000000 });
+  const chunks = [];
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  const done = new Promise(resolve => recorder.onstop = resolve);
+
+  enhanceBtn.disabled = true;
+  download.style.display = 'none';
+  statusEl.textContent = 'Amélioration en cours, garde cette page ouverte...';
+  source.currentTime = 0;
+  recorder.start(250);
+  await source.play();
+
+  let previous = null;
+  const draw = () => {
+    if (source.ended || source.paused) return;
+    ctx.filter = 'contrast(1.06) saturate(1.08) brightness(1.02)';
+    ctx.drawImage(source, 0, 0, width, height);
+    if (previous) {
+      ctx.globalAlpha = 0.18;
+      ctx.drawImage(previous, 0, 0);
+      ctx.globalAlpha = 1;
+    }
+    previous = document.createElement('canvas');
+    previous.width = width;
+    previous.height = height;
+    previous.getContext('2d').drawImage(canvas, 0, 0);
+    statusEl.textContent = 'Amélioration : ' + Math.round(source.currentTime / source.duration * 100) + ' %';
+    requestAnimationFrame(draw);
+  };
+  draw();
+
+  await new Promise(resolve => source.onended = resolve);
+  recorder.stop();
+  await done;
+  const blob = new Blob(chunks, { type: mime || 'video/webm' });
+  download.href = URL.createObjectURL(blob);
+  download.download = mime.includes('mp4') ? 'sakugami-animegen.mp4' : 'sakugami-animegen.webm';
+  download.style.display = 'block';
+  statusEl.textContent = 'Terminé : ' + width + 'x' + height + ' à ' + fps + ' images/seconde.';
+  enhanceBtn.disabled = false;
+});
+
+let installPrompt = null;
+const installBtn = document.getElementById('install');
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+  installBtn.hidden = false;
+});
+installBtn.addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  installBtn.hidden = true;
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
