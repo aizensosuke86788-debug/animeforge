@@ -1,4 +1,4 @@
-"""Command line entry point for Sakugami AnimeGen."""
+"""Command line entry point for AnimeForge."""
 
 import argparse
 import json
